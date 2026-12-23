@@ -1,5 +1,14 @@
-from .config import FeatureConfig
-from .extractors import (
+import os
+import sys
+
+_CV_CORE_PY_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "libs", "ComputerVision-core", "python")
+)
+if os.path.isdir(_CV_CORE_PY_DIR) and _CV_CORE_PY_DIR not in sys.path:
+    sys.path.insert(0, _CV_CORE_PY_DIR)
+
+from .config import FeatureConfig  # noqa: E402
+from .extractors import (  # noqa: E402
     BaseOnnxExtractor,
     ExtractorClip,
     ExtractorDinov2,

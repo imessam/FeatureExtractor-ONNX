@@ -11,45 +11,13 @@ namespace {
 
 auto toLower(std::string_view input) -> std::string {
   std::string out(input);
-  std::transform(out.begin(), out.end(), out.begin(), [](unsigned char chr) {
+  std::ranges::transform(out, out.begin(), [](unsigned char chr) -> char {
     return static_cast<char>(std::tolower(chr));
   });
   return out;
 }
 
 } // namespace
-
-auto providerFromString(std::string_view provider) -> Provider {
-  const std::string lower = toLower(provider);
-  if (lower == "auto" || lower.empty()) {
-    return Provider::AUTO;
-  }
-  if (lower == "tensorrt" || lower == "trt") {
-    return Provider::TensorRT;
-  }
-  if (lower == "cuda" || lower == "gpu") {
-    return Provider::CUDA;
-  }
-  if (lower == "cpu") {
-    return Provider::CPU;
-  }
-  throw std::invalid_argument("Unsupported provider '" + std::string(provider) +
-                              "'. Expected auto, tensorrt, cuda, or cpu.");
-}
-
-auto providerToString(Provider provider) -> std::string_view {
-  switch (provider) {
-  case Provider::AUTO:
-    return "auto";
-  case Provider::TensorRT:
-    return "tensorrt";
-  case Provider::CUDA:
-    return "cuda";
-  case Provider::CPU:
-    return "cpu";
-  }
-  return "auto";
-}
 
 auto resizeModeFromString(std::string_view mode) -> ResizeMode {
   const std::string lower = toLower(mode);

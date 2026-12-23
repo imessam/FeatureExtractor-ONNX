@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import List, Tuple
 
 import cv2
 import numpy as np
-from config import ConfigLoader
-from detection import BoundingBox, Detection
 
-from modules import FeatureConfig, FeatureExtractorFactory, cosine_similarity
+_CV_CORE_PY_DIR = Path(__file__).resolve().parent.parent / "libs" / "ComputerVision-core" / "python"
+if _CV_CORE_PY_DIR.is_dir() and str(_CV_CORE_PY_DIR) not in sys.path:
+    sys.path.insert(0, str(_CV_CORE_PY_DIR))
+
+from cv_core.config import ConfigLoader  # noqa: E402
+from cv_core.detection_data import BoundingBox, Detection  # noqa: E402
+
+from modules import FeatureConfig, FeatureExtractorFactory, cosine_similarity  # noqa: E402
 
 
 def _build_demo_detections(img_w: int, img_h: int) -> Tuple[List[Detection], List[str]]:

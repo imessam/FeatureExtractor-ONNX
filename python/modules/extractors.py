@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from config import ConfigLoader
+from cv_core.config import ConfigLoader
 
 from .config import FeatureConfig
 from .onnx_runtime import OnnxRuntimeSession
@@ -111,9 +111,10 @@ class BaseOnnxExtractor(IFeatureExtractor):
         self._session = OnnxRuntimeSession(
             model_path=resolved_model,
             device=config.device(),
-            try_provider=config.provider(),
+            provider=config.provider(),
             trt_cache_path=config.trt_cache_path(),
             trt_profile=trt_profile,
+            auto_warmup=False,
         )
 
         shape = self._session.input_shape

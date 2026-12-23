@@ -115,7 +115,7 @@ public:
   }
   [[nodiscard]] auto device() const -> std::string {
     std::string dev = param(KEY_DEVICE, DEFAULT_DEVICE);
-    std::transform(dev.begin(), dev.end(), dev.begin(), [](unsigned char chr) {
+    std::ranges::transform(dev, dev.begin(), [](unsigned char chr) -> char {
       return static_cast<char>(std::tolower(chr));
     });
     return dev;
@@ -149,7 +149,7 @@ public:
   }
   [[nodiscard]] auto l2Normalize() const -> bool {
     std::string val = param(KEY_L2_NORMALIZE, DEFAULT_L2_NORMALIZE);
-    std::transform(val.begin(), val.end(), val.begin(), [](unsigned char chr) {
+    std::ranges::transform(val, val.begin(), [](unsigned char chr) -> char {
       return static_cast<char>(std::tolower(chr));
     });
     return val == "true" || val == "1" || val == "yes" || val == "on";
@@ -250,12 +250,9 @@ private:
                                            const std::string &raw)
       -> std::array<float, NUM_COLOR_CHANNELS> {
     std::string cleaned = raw;
-    cleaned.erase(std::remove_if(cleaned.begin(), cleaned.end(),
-                                 [](unsigned char chr) {
-                                   return chr == '[' || chr == ']' ||
-                                          std::isspace(chr) != 0;
-                                 }),
-                  cleaned.end());
+    std::erase_if(cleaned, [](unsigned char chr) -> bool {
+      return chr == '[' || chr == ']' || std::isspace(chr) != 0;
+    });
     std::array<float, NUM_COLOR_CHANNELS> result{};
     std::stringstream stream(cleaned);
     std::string token;

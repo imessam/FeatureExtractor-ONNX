@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cv_core/onnx_types.hpp"
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -7,10 +8,10 @@
 
 namespace feature_extractor {
 
-/**
- * @brief Preferred ONNX Runtime execution provider filter.
- */
-enum class Provider : std::uint8_t { AUTO, TensorRT, CUDA, CPU };
+using cv_core::Provider;
+using cv_core::TrtProfileConfig;
+using cv_core::providerFromString;
+using cv_core::providerToString;
 
 /**
  * @brief Image resize / crop preprocessing mode.
@@ -27,9 +28,6 @@ enum class PoolingMode : std::uint8_t {
   MASK_MEAN,
   CLS_AND_MEAN
 };
-
-[[nodiscard]] auto providerFromString(std::string_view provider) -> Provider;
-[[nodiscard]] auto providerToString(Provider provider) -> std::string_view;
 
 [[nodiscard]] auto resizeModeFromString(std::string_view mode) -> ResizeMode;
 [[nodiscard]] auto resizeModeToString(ResizeMode mode) -> std::string_view;
@@ -53,19 +51,6 @@ struct Timings {
 struct FeatureVector {
   std::vector<float> data;
   bool valid{false};
-};
-
-/**
- * @brief Dynamic-batch optimization profile passed to TensorRT V2 provider.
- */
-struct TrtProfileConfig {
-  int min_batch{1};
-  int opt_batch{16};
-  int max_batch{32};
-  int channels{3};
-  int height{0};
-  int width{0};
-  std::string input_name{"input"};
 };
 
 } // namespace feature_extractor

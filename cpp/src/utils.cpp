@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstring>
 #include <span>
-#include <sstream>
 #include <stdexcept>
 
 namespace feature_extractor {
@@ -91,7 +90,7 @@ public:
     const std::span<const float> all_data(output.ptr<float>(), total);
     std::vector<float> out(static_cast<size_t>(dim_size));
     const auto slice = all_data.subspan(offset, static_cast<size_t>(dim_size));
-    std::copy(slice.begin(), slice.end(), out.begin());
+    std::ranges::copy(slice, out.begin());
     return out;
   }
 
@@ -441,38 +440,6 @@ private:
 };
 
 } // namespace
-
-auto tensor_type_to_string(ONNXTensorElementDataType type) -> const char * {
-  switch (type) {
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT:
-    return "float32";
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16:
-    return "float16";
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8:
-    return "uint8";
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8:
-    return "int8";
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32:
-    return "int32";
-  case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64:
-    return "int64";
-  default:
-    return "unknown";
-  }
-}
-
-auto shape_to_string(const std::vector<int64_t> &shape) -> std::string {
-  std::ostringstream stream;
-  stream << "[";
-  for (size_t idx = 0U; idx < shape.size(); ++idx) {
-    if (idx > 0U) {
-      stream << ", ";
-    }
-    stream << shape[idx];
-  }
-  stream << "]";
-  return stream.str();
-}
 
 void prepareCrop(const cv::Mat &image, cv::Mat &resized_rgb, int target_w,
                  int target_h, ResizeMode mode) {

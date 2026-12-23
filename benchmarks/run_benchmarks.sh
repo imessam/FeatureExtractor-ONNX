@@ -81,7 +81,7 @@ for model_path in models/onnx/*.onnx; do
       --input assets/drone_street.jpg \
       --output "${OUTPUT_DIR}/${model_stem}_cpp_bs${bs}.json"
 
-    PYTHONPATH="python:libs/DetectionData/python/modules:libs/Config/python/src" \
+    PYTHONPATH="python:libs/ComputerVision-core/python" \
       uv run python python/benchmarks/benchmark.py \
       --backend "${backend}" \
       --model "${model_path}" \

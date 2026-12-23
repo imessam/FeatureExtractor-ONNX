@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Tuple
 
-from config import BaseConfig
+from cv_core.config import BaseConfig
 
 from .types import (
     PoolingMode,

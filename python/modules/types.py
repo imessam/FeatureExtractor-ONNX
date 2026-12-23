@@ -4,12 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import List
 
-
-class Provider(str, Enum):
-    AUTO = "auto"
-    TENSORRT = "tensorrt"
-    CUDA = "cuda"
-    CPU = "cpu"
+from cv_core.onnx_runtime import Provider, TrtProfileConfig, provider_from_string
 
 
 class ResizeMode(str, Enum):
@@ -24,21 +19,6 @@ class PoolingMode(str, Enum):
     MEAN = "mean"
     MASK_MEAN = "mask_mean"
     CLS_AND_MEAN = "cls_and_mean"
-
-
-def provider_from_string(value: str) -> Provider:
-    lower = value.strip().lower()
-    if lower in ("", "auto"):
-        return Provider.AUTO
-    if lower in ("tensorrt", "trt"):
-        return Provider.TENSORRT
-    if lower in ("cuda", "gpu"):
-        return Provider.CUDA
-    if lower == "cpu":
-        return Provider.CPU
-    raise ValueError(
-        f"Unsupported provider '{value}'. Expected auto, tensorrt, cuda, or cpu."
-    )
 
 
 def resize_mode_from_string(value: str) -> ResizeMode:
@@ -85,12 +65,14 @@ class FeatureVector:
     valid: bool = False
 
 
-@dataclass
-class TrtProfileConfig:
-    min_batch: int = 1
-    opt_batch: int = 16
-    max_batch: int = 32
-    channels: int = 3
-    height: int = 0
-    width: int = 0
-    input_name: str = "input"
+__all__ = [
+    "FeatureVector",
+    "PoolingMode",
+    "Provider",
+    "ResizeMode",
+    "Timings",
+    "TrtProfileConfig",
+    "pooling_mode_from_string",
+    "provider_from_string",
+    "resize_mode_from_string",
+]

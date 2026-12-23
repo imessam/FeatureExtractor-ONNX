@@ -4,6 +4,11 @@ All notable changes to **FeatureExtractor-ONNX** are documented here.
 
 ## [0.1.0] - 2026-12-23
 
+### Changed
+- Migrated `libs/DetectionData`, `libs/Config`, `Logger` adapter, and `OnnxRuntimeSession` onto the shared `imessam/ComputerVision-core` git submodule (`libs/ComputerVision-core`).
+- Refactored CMake to follow `Template_cpp_python` (zero global CMake options — only `ENABLE_TESTS` — per-target `cxx_std_20`, root `.clang-tidy`).
+- Added GitHub Actions CI workflow (`.github/workflows/ci.yml`) with recursive submodule checkout, C++ build/`ctest`/`clang-tidy`, Python `pytest`, and `mkdocs build --strict`.
+
 ### Added
 - Initial standalone C++20 and Python multi-model feature extraction library backed by ONNX Runtime (`TensorRT V2` dynamic-batch profiles with FP16 engine cache, `CUDA`, and `CPU` providers).
 - Four factory-registered backends (`FEATURE_BACKEND=dinov2|osnet|clip|generic` and YAML configuration via `libs/Config`):

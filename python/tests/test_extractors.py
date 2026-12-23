@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import onnx
 import pytest
-from detection import BoundingBox, Detection
+from cv_core.detection_data import BoundingBox, Detection
 from onnx import TensorProto, helper
 
 from modules import FeatureConfig, FeatureExtractorFactory, PoolingMode, cosine_similarity

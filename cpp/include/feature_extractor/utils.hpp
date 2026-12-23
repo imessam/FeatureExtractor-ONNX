@@ -1,20 +1,16 @@
 #pragma once
 
+#include "cv_core/onnx_types.hpp"
 #include "detection.h"
 #include "feature_extractor/types.hpp"
 #include <array>
-#include <onnxruntime_c_api.h>
 #include <opencv2/opencv.hpp>
-#include <string>
 #include <vector>
 
 namespace feature_extractor {
 
-[[nodiscard]] auto tensor_type_to_string(ONNXTensorElementDataType type)
-    -> const char *;
-
-[[nodiscard]] auto shape_to_string(const std::vector<int64_t> &shape)
-    -> std::string;
+using cv_core::shape_to_string;
+using cv_core::tensor_type_to_string;
 
 void prepareCrop(const cv::Mat &image, cv::Mat &resized_rgb, int target_w,
                  int target_h, ResizeMode mode);

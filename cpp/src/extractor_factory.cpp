@@ -24,18 +24,26 @@ public:
   }
 
   template <typename MapType> static void registerBuiltins(MapType &creators) {
-    creators.emplace(BACKEND_DINOV2, [](const FeatureConfig &cfg) {
-      return std::make_unique<ExtractorDinov2>(cfg);
-    });
-    creators.emplace(BACKEND_OSNET, [](const FeatureConfig &cfg) {
-      return std::make_unique<ExtractorOsnet>(cfg);
-    });
-    creators.emplace(BACKEND_CLIP, [](const FeatureConfig &cfg) {
-      return std::make_unique<ExtractorClip>(cfg);
-    });
-    creators.emplace(BACKEND_GENERIC, [](const FeatureConfig &cfg) {
-      return std::make_unique<ExtractorGeneric>(cfg);
-    });
+    creators.emplace(BACKEND_DINOV2,
+                     [](const FeatureConfig &cfg)
+                         -> std::unique_ptr<IFeatureExtractor> {
+                       return std::make_unique<ExtractorDinov2>(cfg);
+                     });
+    creators.emplace(BACKEND_OSNET,
+                     [](const FeatureConfig &cfg)
+                         -> std::unique_ptr<IFeatureExtractor> {
+                       return std::make_unique<ExtractorOsnet>(cfg);
+                     });
+    creators.emplace(BACKEND_CLIP,
+                     [](const FeatureConfig &cfg)
+                         -> std::unique_ptr<IFeatureExtractor> {
+                       return std::make_unique<ExtractorClip>(cfg);
+                     });
+    creators.emplace(BACKEND_GENERIC,
+                     [](const FeatureConfig &cfg)
+                         -> std::unique_ptr<IFeatureExtractor> {
+                       return std::make_unique<ExtractorGeneric>(cfg);
+                     });
   }
 
 private:
@@ -54,7 +62,7 @@ struct RegistryState {
 
 auto toLower(std::string_view input) -> std::string {
   std::string out(input);
-  std::transform(out.begin(), out.end(), out.begin(), [](unsigned char chr) {
+  std::ranges::transform(out, out.begin(), [](unsigned char chr) -> char {
     return static_cast<char>(std::tolower(chr));
   });
   return out;
