@@ -1,0 +1,49 @@
+site_name: FeatureExtractor-ONNX
+site_description: Multi-model ONNX Runtime feature extraction in C++20 and Python (DINOv2, OSNet, CLIP, generic timm/torchvision)
+repo_url: https://github.com/imessam/FeatureExtractor-ONNX
+repo_name: imessam/FeatureExtractor-ONNX
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - tables
+
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Installation: installation.md
+  - Quickstart: quickstart.md
+  - Configuration: configuration.md
+  - API Reference:
+      - C++20 API: cpp_api.md
+      - Python API: python_api.md
+  - Export Tools: tools.md
+  - Benchmarks: benchmarks.md
+  - Changelog: changes.md

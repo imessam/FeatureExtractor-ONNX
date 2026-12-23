@@ -1,0 +1,35 @@
+# Models & engines
+*.onnx
+*.pth
+*.pt
+*.engine
+models/onnx/*
+models/trt_engines/*
+!models/onnx/.gitkeep
+!models/trt_engines/.gitkeep
+
+# Outputs & benchmark/test artifacts
+output/*
+!output/.gitkeep
+*.mp4
+*.json
+benchmarks/results/*.json
+!benchmarks/results/results.md
+tests/results/reference/
+tests/results/python_onnx/
+tests/results/cpp_onnx/
+
+# Build, Python & docs artifacts
+build/
+cpp/build/
+site/
+libs/onnx/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.lock
+*.tgz
+*.egg-info
+.cache/
+.vscode/

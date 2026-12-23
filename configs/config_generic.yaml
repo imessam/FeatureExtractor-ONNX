@@ -1,0 +1,16 @@
+backend: generic
+model_path: models/onnx/mobilenetv3_small_100.onnx
+device: gpu
+provider: auto
+trt_cache_path: models/trt_engines
+input_width: 0
+input_height: 0
+max_batch_size: 32
+opt_batch_size: 16
+resize_mode: letterbox
+pooling: none
+l2_normalize: true
+min_box_size: 16
+crop_padding: 0.0
+mean: "0.485,0.456,0.406"
+std: "0.229,0.224,0.225"
