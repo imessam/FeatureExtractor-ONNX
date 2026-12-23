@@ -91,14 +91,14 @@ void FeatureExtractorFactory::registerBackend(std::string_view name,
         "FeatureExtractorFactory::registerBackend: invalid name or creator");
   }
   auto &state = registry();
-  std::lock_guard<std::mutex> lock(state.mtx);
+  const std::scoped_lock lock(state.mtx);
   ensureBuiltinsRegisteredLocked(state);
   state.creators[key] = std::move(creator);
 }
 
 auto FeatureExtractorFactory::registeredBackends() -> std::vector<std::string> {
   auto &state = registry();
-  std::lock_guard<std::mutex> lock(state.mtx);
+  const std::scoped_lock lock(state.mtx);
   ensureBuiltinsRegisteredLocked(state);
   std::vector<std::string> names;
   names.reserve(state.creators.size());
@@ -116,7 +116,7 @@ auto FeatureExtractorFactory::create(const FeatureConfig &config)
   Creator creator;
   {
     auto &state = registry();
-    std::lock_guard<std::mutex> lock(state.mtx);
+    const std::scoped_lock lock(state.mtx);
     ensureBuiltinsRegisteredLocked(state);
     auto iter = state.creators.find(backend);
     if (iter == state.creators.end()) {
@@ -136,7 +136,7 @@ auto FeatureExtractorFactory::createFromYaml(
 
   if (!backend_override.empty()) {
     const std::string lower_override = toLower(backend_override);
-    if (config.str_to_enum.find(lower_override) == config.str_to_enum.end()) {
+    if (!config.str_to_enum.contains(lower_override)) {
       throw std::invalid_argument(
           "FeatureExtractorFactory::createFromYaml: unknown backend override '" +
           backend_override + "'");
@@ -145,8 +145,7 @@ auto FeatureExtractorFactory::createFromYaml(
   } else {
     const std::string extracted =
         toLower(ConfigLoader::extractBackendFromFileName(yaml_path));
-    if (!extracted.empty() &&
-        config.str_to_enum.find(extracted) != config.str_to_enum.end()) {
+    if (!extracted.empty() && config.str_to_enum.contains(extracted)) {
       config.setBackend(extracted);
     }
   }
