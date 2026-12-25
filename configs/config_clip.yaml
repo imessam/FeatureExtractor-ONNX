@@ -1,0 +1,16 @@
+backend: clip
+model_path: models/onnx/clip_vit_b32.onnx
+device: gpu
+provider: auto
+trt_cache_path: models/trt_engines
+input_width: 0
+input_height: 0
+max_batch_size: 32
+opt_batch_size: 16
+resize_mode: center_crop
+pooling: none
+l2_normalize: true
+min_box_size: 16
+crop_padding: 0.0
+mean: "0.48145466,0.4578275,0.40821073"
+std: "0.26862954,0.26130258,0.27577711"
