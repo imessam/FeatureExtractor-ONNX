@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.15...3.31)
 
 get_filename_component(FE_PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+include(${FE_PROJECT_ROOT}/cpp/cmake/common.cmake)
 include(${FE_PROJECT_ROOT}/libs/CMakeLists.txt)
 
 set(FE_SOURCES
@@ -18,7 +19,7 @@ set(FE_SOURCES
 if(NOT TARGET feature_extractor)
   add_library(feature_extractor STATIC ${FE_SOURCES})
 
-  target_compile_features(feature_extractor PUBLIC cxx_std_20)
+  target_compile_features(feature_extractor PUBLIC cxx_std_23)
 
   target_compile_definitions(feature_extractor PUBLIC
     "SOURCE_ROOT_FEATURE_EXTRACTOR=${FE_PROJECT_ROOT}"

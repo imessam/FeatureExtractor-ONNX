@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 
-using feature_extractor::FeatureConfig;
+using feature_extractor::FeatureError;
 using feature_extractor::FeatureExtractorFactory;
 
 TEST(FactoryTest, BuiltinBackendsAreRegistered) {
@@ -14,8 +14,8 @@ TEST(FactoryTest, BuiltinBackendsAreRegistered) {
   }
 }
 
-TEST(FactoryTest, UnknownBackendThrows) {
-  EXPECT_THROW(
-      (void)FeatureExtractorFactory::createFromEnv("does_not_exist"),
-      std::invalid_argument);
+TEST(FactoryTest, UnknownBackendReturnsError) {
+  const auto res = FeatureExtractorFactory::createFromEnv("does_not_exist");
+  EXPECT_FALSE(res.has_value());
+  EXPECT_EQ(res.error(), FeatureError::UnknownBackend);
 }

@@ -6,9 +6,12 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <exception>
+#include <expected>
+#include <logger.h>
 #include <sstream>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 
 #define FE_STR(x) #x
 #define FE_XSTR(x) FE_STR(x)
@@ -21,6 +24,7 @@ namespace feature_extractor {
  */
 struct FeatureConfig : public BaseConfig {
 private:
+  static constexpr const char *LOG_TAG = "FeatureConfig";
   static constexpr const char *KEY_MODEL_PATH = "model_path";
   static constexpr const char *KEY_DEVICE = "device";
   static constexpr const char *KEY_PROVIDER = "provider";
@@ -69,7 +73,7 @@ public:
     this->current_backend = static_cast<int>(BACKEND::DINOV2);
 
 #ifdef SOURCE_ROOT_FEATURE_EXTRACTOR
-    std::string root_dir = FE_XSTR(SOURCE_ROOT_FEATURE_EXTRACTOR);
+    const std::string root_dir = FE_XSTR(SOURCE_ROOT_FEATURE_EXTRACTOR);
     this->config_dir = root_dir + "/configs";
 #else
     this->config_dir = "configs";
@@ -120,32 +124,39 @@ public:
     });
     return dev;
   }
-  [[nodiscard]] auto provider() const -> Provider {
-    return providerFromString(param(KEY_PROVIDER, DEFAULT_PROVIDER));
+  [[nodiscard]] auto provider() const -> std::expected<Provider, FeatureError> {
+    const auto parsed =
+        OnnxUtils::providerFromString(param(KEY_PROVIDER, DEFAULT_PROVIDER));
+    if (!parsed) {
+      logger::err(LOG_TAG) << OnnxUtils::errorToString(parsed.error());
+      return std::unexpected(FeatureError::InvalidConfig);
+    }
+    return *parsed;
   }
   [[nodiscard]] auto trtCachePath() const -> std::string {
     return param(KEY_TRT_CACHE_PATH);
   }
-  [[nodiscard]] auto inputWidth() const -> int {
-    return std::stoi(param(KEY_INPUT_WIDTH, std::to_string(DEFAULT_INPUT_SIZE)));
+  [[nodiscard]] auto inputWidth() const -> std::expected<int, FeatureError> {
+    return parseIntField(KEY_INPUT_WIDTH);
   }
-  [[nodiscard]] auto inputHeight() const -> int {
-    return std::stoi(
-        param(KEY_INPUT_HEIGHT, std::to_string(DEFAULT_INPUT_SIZE)));
+  [[nodiscard]] auto inputHeight() const -> std::expected<int, FeatureError> {
+    return parseIntField(KEY_INPUT_HEIGHT);
   }
-  [[nodiscard]] auto maxBatchSize() const -> int {
-    return std::stoi(
-        param(KEY_MAX_BATCH_SIZE, std::to_string(DEFAULT_MAX_BATCH_SIZE)));
+  [[nodiscard]] auto maxBatchSize() const -> std::expected<int, FeatureError> {
+    return parseIntField(KEY_MAX_BATCH_SIZE);
   }
-  [[nodiscard]] auto optBatchSize() const -> int {
-    return std::stoi(
-        param(KEY_OPT_BATCH_SIZE, std::to_string(DEFAULT_OPT_BATCH_SIZE)));
+  [[nodiscard]] auto optBatchSize() const -> std::expected<int, FeatureError> {
+    return parseIntField(KEY_OPT_BATCH_SIZE);
   }
-  [[nodiscard]] auto resizeMode() const -> ResizeMode {
-    return resizeModeFromString(param(KEY_RESIZE_MODE, DEFAULT_RESIZE_MODE));
+  [[nodiscard]] auto resizeMode() const
+      -> std::expected<ResizeMode, FeatureError> {
+    return FeatureTypeUtils::resizeModeFromString(
+        param(KEY_RESIZE_MODE, DEFAULT_RESIZE_MODE));
   }
-  [[nodiscard]] auto poolingMode() const -> PoolingMode {
-    return poolingModeFromString(param(KEY_POOLING, DEFAULT_POOLING));
+  [[nodiscard]] auto poolingMode() const
+      -> std::expected<PoolingMode, FeatureError> {
+    return FeatureTypeUtils::poolingModeFromString(
+        param(KEY_POOLING, DEFAULT_POOLING));
   }
   [[nodiscard]] auto l2Normalize() const -> bool {
     std::string val = param(KEY_L2_NORMALIZE, DEFAULT_L2_NORMALIZE);
@@ -154,18 +165,17 @@ public:
     });
     return val == "true" || val == "1" || val == "yes" || val == "on";
   }
-  [[nodiscard]] auto minBoxSize() const -> int {
-    return std::stoi(
-        param(KEY_MIN_BOX_SIZE, std::to_string(DEFAULT_MIN_BOX_SIZE)));
+  [[nodiscard]] auto minBoxSize() const -> std::expected<int, FeatureError> {
+    return parseIntField(KEY_MIN_BOX_SIZE);
   }
-  [[nodiscard]] auto cropPadding() const -> float {
-    return std::stof(
-        param(KEY_CROP_PADDING, std::to_string(DEFAULT_CROP_PADDING)));
+  [[nodiscard]] auto cropPadding() const -> std::expected<float, FeatureError> {
+    return parseFloatField(KEY_CROP_PADDING);
   }
 
-  [[nodiscard]] auto parseFloat3(const std::string &key,
-                                 const std::array<float, 3> &fallback) const
-      -> std::array<float, 3> {
+  [[nodiscard]] auto
+  parseFloat3(const std::string &key,
+              const std::array<float, NUM_COLOR_CHANNELS> &fallback) const
+      -> std::expected<std::array<float, NUM_COLOR_CHANNELS>, FeatureError> {
     const std::string raw = param(key);
     if (raw.empty()) {
       return fallback;
@@ -173,82 +183,128 @@ public:
     return parseCsvFloat3(key, raw);
   }
 
-  void validate() const {
+  [[nodiscard]] auto validate() const -> std::expected<void, FeatureError> {
     if (modelPath().empty()) {
-      throw std::invalid_argument(
-          "FeatureConfig: required field 'model_path' is empty");
+      logger::err(LOG_TAG) << "Required field 'model_path' is empty";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
     const std::string dev = device();
     if (dev != "gpu" && dev != "cpu") {
-      throw std::invalid_argument("FeatureConfig: unsupported device '" + dev +
-                                  "'. Expected 'gpu' or 'cpu'.");
+      logger::err(LOG_TAG) << "Unsupported device '" << dev
+                           << "'. Expected 'gpu' or 'cpu'.";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
-    (void)provider();
-    (void)resizeMode();
-    (void)poolingMode();
+    if (!provider()) {
+      return std::unexpected(FeatureError::InvalidConfig);
+    }
+    if (const auto res = resizeMode(); !res) {
+      return std::unexpected(res.error());
+    }
+    if (const auto pool = poolingMode(); !pool) {
+      return std::unexpected(pool.error());
+    }
 
-    const int width = parseIntField(KEY_INPUT_WIDTH);
-    const int height = parseIntField(KEY_INPUT_HEIGHT);
-    const int max_batch = parseIntField(KEY_MAX_BATCH_SIZE);
-    const int opt_batch = parseIntField(KEY_OPT_BATCH_SIZE);
-    const int min_box = parseIntField(KEY_MIN_BOX_SIZE);
-    const float padding = parseFloatField(KEY_CROP_PADDING);
+    const auto width = parseIntField(KEY_INPUT_WIDTH);
+    const auto height = parseIntField(KEY_INPUT_HEIGHT);
+    const auto max_batch = parseIntField(KEY_MAX_BATCH_SIZE);
+    const auto opt_batch = parseIntField(KEY_OPT_BATCH_SIZE);
+    const auto min_box = parseIntField(KEY_MIN_BOX_SIZE);
+    const auto padding = parseFloatField(KEY_CROP_PADDING);
+    if (!width || !height || !max_batch || !opt_batch || !min_box || !padding) {
+      return std::unexpected(FeatureError::InvalidConfig);
+    }
 
-    if (width < 0 || height < 0) {
-      throw std::invalid_argument(
-          "FeatureConfig: 'input_width' and 'input_height' must be >= 0");
+    if (*width < 0 || *height < 0) {
+      logger::err(LOG_TAG)
+          << "'input_width' and 'input_height' must be >= 0";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
-    if (max_batch <= 0 || opt_batch <= 0) {
-      throw std::invalid_argument(
-          "FeatureConfig: 'max_batch_size' and 'opt_batch_size' must be > 0");
+    if (*max_batch <= 0 || *opt_batch <= 0) {
+      logger::err(LOG_TAG)
+          << "'max_batch_size' and 'opt_batch_size' must be > 0";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
-    if (min_box < 0) {
-      throw std::invalid_argument(
-          "FeatureConfig: 'min_box_size' must be >= 0");
+    if (*min_box < 0) {
+      logger::err(LOG_TAG) << "'min_box_size' must be >= 0";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
-    if (padding < 0.0F) {
-      throw std::invalid_argument(
-          "FeatureConfig: 'crop_padding' must be >= 0.0");
+    if (*padding < 0.0F) {
+      logger::err(LOG_TAG) << "'crop_padding' must be >= 0.0";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
 
     const std::string mean_str = param(KEY_MEAN);
     if (!mean_str.empty()) {
-      (void)parseCsvFloat3(KEY_MEAN, mean_str);
+      if (const auto parsed = parseCsvFloat3(KEY_MEAN, mean_str); !parsed) {
+        return std::unexpected(parsed.error());
+      }
     }
     const std::string std_str = param(KEY_STD);
     if (!std_str.empty()) {
       const auto parsed = parseCsvFloat3(KEY_STD, std_str);
-      for (float val : parsed) {
+      if (!parsed) {
+        return std::unexpected(parsed.error());
+      }
+      for (float val : *parsed) {
         if (val <= 0.0F) {
-          throw std::invalid_argument(
-              "FeatureConfig: all 'std' values must be > 0");
+          logger::err(LOG_TAG) << "All 'std' values must be > 0";
+          return std::unexpected(FeatureError::InvalidConfig);
         }
       }
+    }
+    return {};
+  }
+
+  [[nodiscard]] static auto parseIntValue(std::string_view key,
+                                          std::string_view raw)
+      -> std::expected<int, FeatureError> {
+    try {
+      size_t consumed = 0U;
+      const std::string str(raw);
+      const int value = std::stoi(str, &consumed);
+      if (consumed != str.size()) {
+        logger::err(LOG_TAG) << "Invalid integer '" << key << "': " << raw;
+        return std::unexpected(FeatureError::InvalidConfig);
+      }
+      return value;
+    } catch (const std::exception &) {
+      logger::err(LOG_TAG) << "Invalid integer '" << key << "': " << raw;
+      return std::unexpected(FeatureError::InvalidConfig);
+    }
+  }
+
+  [[nodiscard]] static auto parseFloatValue(std::string_view key,
+                                            std::string_view raw)
+      -> std::expected<float, FeatureError> {
+    try {
+      size_t consumed = 0U;
+      const std::string str(raw);
+      const float value = std::stof(str, &consumed);
+      if (consumed != str.size()) {
+        logger::err(LOG_TAG) << "Invalid numeric '" << key << "': " << raw;
+        return std::unexpected(FeatureError::InvalidConfig);
+      }
+      return value;
+    } catch (const std::exception &) {
+      logger::err(LOG_TAG) << "Invalid numeric '" << key << "': " << raw;
+      return std::unexpected(FeatureError::InvalidConfig);
     }
   }
 
 private:
-  [[nodiscard]] auto parseIntField(const std::string &key) const -> int {
-    try {
-      return std::stoi(param(key));
-    } catch (const std::exception &) {
-      throw std::invalid_argument("FeatureConfig: invalid integer '" + key +
-                                  "'");
-    }
+  [[nodiscard]] auto parseIntField(const std::string &key) const
+      -> std::expected<int, FeatureError> {
+    return parseIntValue(key, param(key));
   }
 
-  [[nodiscard]] auto parseFloatField(const std::string &key) const -> float {
-    try {
-      return std::stof(param(key));
-    } catch (const std::exception &) {
-      throw std::invalid_argument("FeatureConfig: invalid numeric '" + key +
-                                  "'");
-    }
+  [[nodiscard]] auto parseFloatField(const std::string &key) const
+      -> std::expected<float, FeatureError> {
+    return parseFloatValue(key, param(key));
   }
 
-  [[nodiscard]] static auto parseCsvFloat3(const std::string &key,
+  [[nodiscard]] static auto parseCsvFloat3(std::string_view key,
                                            const std::string &raw)
-      -> std::array<float, NUM_COLOR_CHANNELS> {
+      -> std::expected<std::array<float, NUM_COLOR_CHANNELS>, FeatureError> {
     std::string cleaned = raw;
     std::erase_if(cleaned, [](unsigned char chr) -> bool {
       return chr == '[' || chr == ']' || std::isspace(chr) != 0;
@@ -262,20 +318,21 @@ private:
         continue;
       }
       if (count >= NUM_COLOR_CHANNELS) {
-        throw std::invalid_argument("FeatureConfig: '" + key +
-                                    "' must have exactly 3 comma-separated floats");
+        logger::err(LOG_TAG)
+            << "'" << key << "' must have exactly 3 comma-separated floats";
+        return std::unexpected(FeatureError::InvalidConfig);
       }
-      try {
-        result.at(count) = std::stof(token);
-      } catch (const std::exception &) {
-        throw std::invalid_argument("FeatureConfig: invalid float in '" + key +
-                                    "'");
+      const auto parsed = parseFloatValue(key, token);
+      if (!parsed) {
+        return std::unexpected(parsed.error());
       }
+      result.at(count) = *parsed;
       ++count;
     }
     if (count != NUM_COLOR_CHANNELS) {
-      throw std::invalid_argument("FeatureConfig: '" + key +
-                                  "' must have exactly 3 comma-separated floats");
+      logger::err(LOG_TAG)
+          << "'" << key << "' must have exactly 3 comma-separated floats";
+      return std::unexpected(FeatureError::InvalidConfig);
     }
     return result;
   }

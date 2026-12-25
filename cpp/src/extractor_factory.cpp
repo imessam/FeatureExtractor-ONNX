@@ -8,59 +8,14 @@
 
 #include <algorithm>
 #include <cctype>
-#include <map>
-#include <mutex>
-#include <stdexcept>
+#include <logger.h>
 #include <string>
+#include <utility>
 
 namespace feature_extractor {
 
-namespace {
-
-class FactoryDetail {
-public:
-  static constexpr auto noExplicitBackend() noexcept -> int {
-    return NO_EXPLICIT_BACKEND;
-  }
-
-  template <typename MapType> static void registerBuiltins(MapType &creators) {
-    creators.emplace(BACKEND_DINOV2,
-                     [](const FeatureConfig &cfg)
-                         -> std::unique_ptr<IFeatureExtractor> {
-                       return std::make_unique<ExtractorDinov2>(cfg);
-                     });
-    creators.emplace(BACKEND_OSNET,
-                     [](const FeatureConfig &cfg)
-                         -> std::unique_ptr<IFeatureExtractor> {
-                       return std::make_unique<ExtractorOsnet>(cfg);
-                     });
-    creators.emplace(BACKEND_CLIP,
-                     [](const FeatureConfig &cfg)
-                         -> std::unique_ptr<IFeatureExtractor> {
-                       return std::make_unique<ExtractorClip>(cfg);
-                     });
-    creators.emplace(BACKEND_GENERIC,
-                     [](const FeatureConfig &cfg)
-                         -> std::unique_ptr<IFeatureExtractor> {
-                       return std::make_unique<ExtractorGeneric>(cfg);
-                     });
-  }
-
-private:
-  static constexpr const char *BACKEND_DINOV2 = "dinov2";
-  static constexpr const char *BACKEND_OSNET = "osnet";
-  static constexpr const char *BACKEND_CLIP = "clip";
-  static constexpr const char *BACKEND_GENERIC = "generic";
-  static constexpr int NO_EXPLICIT_BACKEND = -1;
-};
-
-struct RegistryState {
-  std::mutex mtx;
-  std::map<std::string, FeatureExtractorFactory::Creator> creators;
-  bool builtins_registered{false};
-};
-
-auto toLower(std::string_view input) -> std::string {
+auto FeatureExtractorFactory::toLowerAscii(std::string_view input)
+    -> std::string {
   std::string out(input);
   std::ranges::transform(out, out.begin(), [](unsigned char chr) -> char {
     return static_cast<char>(std::tolower(chr));
@@ -68,38 +23,84 @@ auto toLower(std::string_view input) -> std::string {
   return out;
 }
 
-auto registry() -> RegistryState & {
+auto FeatureExtractorFactory::buildBuiltins()
+    -> std::map<std::string, Creator> {
+  std::map<std::string, Creator> creators;
+  creators.emplace(
+      BACKEND_DINOV2,
+      [](const FeatureConfig &cfg)
+          -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+        auto created = ExtractorDinov2::create(cfg);
+        if (!created) {
+          return std::unexpected(created.error());
+        }
+        return std::unique_ptr<IFeatureExtractor>(std::move(*created));
+      });
+  creators.emplace(
+      BACKEND_OSNET,
+      [](const FeatureConfig &cfg)
+          -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+        auto created = ExtractorOsnet::create(cfg);
+        if (!created) {
+          return std::unexpected(created.error());
+        }
+        return std::unique_ptr<IFeatureExtractor>(std::move(*created));
+      });
+  creators.emplace(
+      BACKEND_CLIP,
+      [](const FeatureConfig &cfg)
+          -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+        auto created = ExtractorClip::create(cfg);
+        if (!created) {
+          return std::unexpected(created.error());
+        }
+        return std::unique_ptr<IFeatureExtractor>(std::move(*created));
+      });
+  creators.emplace(
+      BACKEND_GENERIC,
+      [](const FeatureConfig &cfg)
+          -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+        auto created = ExtractorGeneric::create(cfg);
+        if (!created) {
+          return std::unexpected(created.error());
+        }
+        return std::unique_ptr<IFeatureExtractor>(std::move(*created));
+      });
+  return creators;
+}
+
+auto FeatureExtractorFactory::registry() -> RegistryState & {
   static RegistryState state;
   return state;
 }
 
-void ensureBuiltinsRegisteredLocked(RegistryState &state) {
-  if (state.builtins_registered) {
+void FeatureExtractorFactory::RegistryState::ensureBuiltinsRegisteredLocked() {
+  if (builtins_registered) {
     return;
   }
-  FactoryDetail::registerBuiltins(state.creators);
-  state.builtins_registered = true;
+  creators = buildBuiltins();
+  builtins_registered = true;
 }
 
-} // namespace
-
-void FeatureExtractorFactory::registerBackend(std::string_view name,
-                                              Creator creator) {
-  const std::string key = toLower(name);
+auto FeatureExtractorFactory::registerBackend(std::string_view name,
+                                              Creator creator)
+    -> std::expected<void, FeatureError> {
+  const std::string key = toLowerAscii(name);
   if (key.empty() || !creator) {
-    throw std::invalid_argument(
-        "FeatureExtractorFactory::registerBackend: invalid name or creator");
+    logger::err(LOG_TAG) << "registerBackend: invalid name or creator";
+    return std::unexpected(FeatureError::InvalidBackend);
   }
   auto &state = registry();
   const std::scoped_lock lock(state.mtx);
-  ensureBuiltinsRegisteredLocked(state);
+  state.ensureBuiltinsRegisteredLocked();
   state.creators[key] = std::move(creator);
+  return {};
 }
 
 auto FeatureExtractorFactory::registeredBackends() -> std::vector<std::string> {
   auto &state = registry();
   const std::scoped_lock lock(state.mtx);
-  ensureBuiltinsRegisteredLocked(state);
+  state.ensureBuiltinsRegisteredLocked();
   std::vector<std::string> names;
   names.reserve(state.creators.size());
   for (const auto &entry : state.creators) {
@@ -109,19 +110,21 @@ auto FeatureExtractorFactory::registeredBackends() -> std::vector<std::string> {
 }
 
 auto FeatureExtractorFactory::create(const FeatureConfig &config)
-    -> std::unique_ptr<IFeatureExtractor> {
-  config.validate();
-  const std::string backend = toLower(config.getBackendName());
+    -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+  if (const auto valid = config.validate(); !valid) {
+    return std::unexpected(valid.error());
+  }
+  const std::string backend = toLowerAscii(config.getBackendName());
 
   Creator creator;
   {
     auto &state = registry();
     const std::scoped_lock lock(state.mtx);
-    ensureBuiltinsRegisteredLocked(state);
+    state.ensureBuiltinsRegisteredLocked();
     auto iter = state.creators.find(backend);
     if (iter == state.creators.end()) {
-      throw std::invalid_argument(
-          "FeatureExtractorFactory::create: unknown backend '" + backend + "'");
+      logger::err(LOG_TAG) << "Unknown backend '" << backend << "'";
+      return std::unexpected(FeatureError::UnknownBackend);
     }
     creator = iter->second;
   }
@@ -129,46 +132,59 @@ auto FeatureExtractorFactory::create(const FeatureConfig &config)
 }
 
 auto FeatureExtractorFactory::createFromYaml(
-    const std::string &yaml_path, const std::string &backend_override)
-    -> std::unique_ptr<IFeatureExtractor> {
-  FeatureConfig config;
-  ConfigLoader::loadFromYamlFile(config, yaml_path);
+    std::string_view yaml_path, std::string_view backend_override)
+    -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+  auto loaded = ConfigLoader::loadFromYamlFile<FeatureConfig>(yaml_path);
+  if (!loaded) {
+    logger::err(LOG_TAG) << "Failed to load YAML '" << yaml_path
+                         << "': " << ConfigLoader::errorToString(loaded.error());
+    return std::unexpected(FeatureError::ConfigError);
+  }
+  FeatureConfig config = std::move(*loaded);
 
   if (!backend_override.empty()) {
-    const std::string lower_override = toLower(backend_override);
-    if (!config.str_to_enum.contains(lower_override)) {
-      throw std::invalid_argument(
-          "FeatureExtractorFactory::createFromYaml: unknown backend override '" +
-          backend_override + "'");
+    const std::string lower_override = toLowerAscii(backend_override);
+    if (const auto set_res = config.setBackend(lower_override); !set_res) {
+      logger::err(LOG_TAG) << "Unknown backend override '" << backend_override
+                           << "'";
+      return std::unexpected(FeatureError::UnknownBackend);
     }
-    config.setBackend(lower_override);
   } else {
-    const std::string extracted =
-        toLower(ConfigLoader::extractBackendFromFileName(yaml_path));
-    if (!extracted.empty() && config.str_to_enum.contains(extracted)) {
-      config.setBackend(extracted);
+    const auto extracted = ConfigLoader::extractBackendFromFileName(yaml_path);
+    if (extracted && !extracted->empty()) {
+      const std::string lower_ext = toLowerAscii(*extracted);
+      if (config.str_to_enum.contains(lower_ext)) {
+        if (const auto set_res = config.setBackend(lower_ext); !set_res) {
+          logger::err(LOG_TAG) << "Unknown backend extracted from filename '"
+                               << yaml_path << "': " << lower_ext;
+          return std::unexpected(FeatureError::UnknownBackend);
+        }
+      }
     }
   }
   return create(config);
 }
 
-auto FeatureExtractorFactory::createFromEnv(
-    const std::string &backend_override)
-    -> std::unique_ptr<IFeatureExtractor> {
-  FeatureConfig config;
-  int explicit_id = FactoryDetail::noExplicitBackend();
+auto FeatureExtractorFactory::createFromEnv(std::string_view backend_override)
+    -> std::expected<std::unique_ptr<IFeatureExtractor>, FeatureError> {
+  const FeatureConfig schema;
+  int explicit_id = NO_EXPLICIT_BACKEND;
   if (!backend_override.empty()) {
-    const std::string lower_override = toLower(backend_override);
-    auto iter = config.str_to_enum.find(lower_override);
-    if (iter == config.str_to_enum.end()) {
-      throw std::invalid_argument(
-          "FeatureExtractorFactory::createFromEnv: unknown backend '" +
-          backend_override + "'");
+    const std::string lower_override = toLowerAscii(backend_override);
+    auto iter = schema.str_to_enum.find(lower_override);
+    if (iter == schema.str_to_enum.end()) {
+      logger::err(LOG_TAG) << "Unknown backend '" << backend_override << "'";
+      return std::unexpected(FeatureError::UnknownBackend);
     }
     explicit_id = iter->second;
   }
-  ConfigLoader::load(config, explicit_id);
-  return create(config);
+  auto loaded = ConfigLoader::load<FeatureConfig>(explicit_id);
+  if (!loaded) {
+    logger::err(LOG_TAG) << "Failed to load config from environment: "
+                         << ConfigLoader::errorToString(loaded.error());
+    return std::unexpected(FeatureError::ConfigError);
+  }
+  return create(*loaded);
 }
 
 } // namespace feature_extractor

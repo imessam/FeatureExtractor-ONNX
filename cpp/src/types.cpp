@@ -2,14 +2,12 @@
 
 #include <algorithm>
 #include <cctype>
-#include <stdexcept>
+#include <logger.h>
 #include <string>
 
 namespace feature_extractor {
 
-namespace {
-
-auto toLower(std::string_view input) -> std::string {
+auto FeatureTypeUtils::toLowerAscii(std::string_view input) -> std::string {
   std::string out(input);
   std::ranges::transform(out, out.begin(), [](unsigned char chr) -> char {
     return static_cast<char>(std::tolower(chr));
@@ -17,10 +15,9 @@ auto toLower(std::string_view input) -> std::string {
   return out;
 }
 
-} // namespace
-
-auto resizeModeFromString(std::string_view mode) -> ResizeMode {
-  const std::string lower = toLower(mode);
+auto FeatureTypeUtils::resizeModeFromString(std::string_view mode)
+    -> std::expected<ResizeMode, FeatureError> {
+  const std::string lower = toLowerAscii(mode);
   if (lower == "stretch") {
     return ResizeMode::STRETCH;
   }
@@ -30,24 +27,15 @@ auto resizeModeFromString(std::string_view mode) -> ResizeMode {
   if (lower == "center_crop" || lower == "centercrop") {
     return ResizeMode::CENTER_CROP;
   }
-  throw std::invalid_argument("Unsupported resize_mode '" + std::string(mode) +
-                              "'. Expected stretch, letterbox, or center_crop.");
+  logger::err("FeatureTypeUtils")
+      << "Unsupported resize_mode '" << mode
+      << "'. Expected stretch, letterbox, or center_crop.";
+  return std::unexpected(FeatureError::InvalidResizeMode);
 }
 
-auto resizeModeToString(ResizeMode mode) -> std::string_view {
-  switch (mode) {
-  case ResizeMode::STRETCH:
-    return "stretch";
-  case ResizeMode::LETTERBOX:
-    return "letterbox";
-  case ResizeMode::CENTER_CROP:
-    return "center_crop";
-  }
-  return "letterbox";
-}
-
-auto poolingModeFromString(std::string_view mode) -> PoolingMode {
-  const std::string lower = toLower(mode);
+auto FeatureTypeUtils::poolingModeFromString(std::string_view mode)
+    -> std::expected<PoolingMode, FeatureError> {
+  const std::string lower = toLowerAscii(mode);
   if (lower == "none" || lower.empty()) {
     return PoolingMode::NONE;
   }
@@ -63,25 +51,10 @@ auto poolingModeFromString(std::string_view mode) -> PoolingMode {
   if (lower == "cls_and_mean" || lower == "cls+mean") {
     return PoolingMode::CLS_AND_MEAN;
   }
-  throw std::invalid_argument(
-      "Unsupported pooling mode '" + std::string(mode) +
-      "'. Expected none, cls, mean, mask_mean, or cls_and_mean.");
-}
-
-auto poolingModeToString(PoolingMode mode) -> std::string_view {
-  switch (mode) {
-  case PoolingMode::NONE:
-    return "none";
-  case PoolingMode::CLS:
-    return "cls";
-  case PoolingMode::MEAN:
-    return "mean";
-  case PoolingMode::MASK_MEAN:
-    return "mask_mean";
-  case PoolingMode::CLS_AND_MEAN:
-    return "cls_and_mean";
-  }
-  return "none";
+  logger::err("FeatureTypeUtils")
+      << "Unsupported pooling mode '" << mode
+      << "'. Expected none, cls, mean, mask_mean, or cls_and_mean.";
+  return std::unexpected(FeatureError::InvalidPoolingMode);
 }
 
 } // namespace feature_extractor

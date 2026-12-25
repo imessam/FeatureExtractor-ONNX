@@ -2,6 +2,7 @@
 
 #include "detection.h"
 #include "feature_extractor/types.hpp"
+#include <expected>
 #include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
@@ -15,19 +16,18 @@ class IFeatureExtractor {
 public:
   virtual ~IFeatureExtractor() = default;
 
-  virtual void warmup() = 0;
+  [[nodiscard]] virtual auto warmup() -> std::expected<void, FeatureError> = 0;
 
-  virtual void extract(const cv::Mat &image, FeatureVector &feature,
-                       Timings &timings) const = 0;
+  [[nodiscard]] virtual auto extract(const cv::Mat &image) const
+      -> std::expected<SingleExtractionResult, FeatureError> = 0;
 
-  virtual void extract(const std::vector<cv::Mat> &images,
-                       std::vector<FeatureVector> &features,
-                       Timings &timings) const = 0;
+  [[nodiscard]] virtual auto extract(const std::vector<cv::Mat> &images) const
+      -> std::expected<BatchExtractionResult, FeatureError> = 0;
 
-  virtual void extractFromDetections(
-      const cv::Mat &frame,
-      const std::vector<detectiondata::Detection> &detections,
-      std::vector<FeatureVector> &features, Timings &timings) const = 0;
+  [[nodiscard]] virtual auto
+  extractFromDetections(const cv::Mat &frame,
+                        const std::vector<detectiondata::Detection> &detections)
+      const -> std::expected<BatchExtractionResult, FeatureError> = 0;
 
   [[nodiscard]] virtual auto backendName() const -> std::string = 0;
   [[nodiscard]] virtual auto activeProvider() const -> std::string = 0;

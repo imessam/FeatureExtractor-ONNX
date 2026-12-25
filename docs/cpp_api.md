@@ -1,4 +1,6 @@
-# C++20 API Reference
+# C++23 API Reference
+
+All fallible C++23 APIs return `std::expected<T, FeatureError>` with zero library exceptions, zero mutable output parameters, and zero anonymous namespaces.
 
 ## Factory & Extractors
 
@@ -8,27 +10,34 @@
 
 auto extractor = feature_extractor::FeatureExtractorFactory::createFromYaml(
     "configs/config_dinov2.yaml");
+if (!extractor) {
+  return 1;
+}
 
-std::vector<feature_extractor::FeatureVector> features;
-feature_extractor::Timings timings;
-extractor->extractFromDetections(frame, detections, features, timings);
+auto result = (*extractor)->extractFromDetections(frame, detections);
+if (!result) {
+  return 1;
+}
 
-cv::Mat cost_matrix =
-    feature_extractor::computeCosineDistanceMatrix(track_embs, features, 1.0F);
+auto cost_matrix =
+    feature_extractor::Similarity::computeCosineDistanceMatrix(
+        track_embs, result->features, 1.0F);
 ```
 
 ## Core Types
 
-- `IFeatureExtractor`: `warmup()`, `extract(image, ...)`, `extract(images, ...)`, `extractFromDetections(frame, detections, ...)`, `backendName()`, `activeProvider()`, `inputWidth()`, `inputHeight()`.
+- `FeatureError`: `enum class` (`ConfigError`, `InvalidConfig`, `UnknownBackend`, `InvalidBackend`, `InvalidResizeMode`, `InvalidPoolingMode`, `InvalidImage`, `InvalidInput`, `DimensionMismatch`, `InvalidParameter`, `OnnxRuntimeError`, `EmptyModelOutput`, `InvalidOutputShape`, `IoError`).
+- `FeatureTypeUtils`: `errorToString(...)`, `resizeModeFromString(...)`, `resizeModeToString(...)`, `poolingModeFromString(...)`, `poolingModeToString(...)`.
+- `IFeatureExtractor`: `warmup()`, `extract(image)`, `extract(images)`, `extractFromDetections(frame, detections)`, `backendName()`, `activeProvider()`, `inputWidth()`, `inputHeight()`.
+- `SingleExtractionResult`: `{FeatureVector feature; Timings timings;}`.
+- `BatchExtractionResult`: `{std::vector<FeatureVector> features; Timings timings;}`.
+- `CropResult`: `{cv::Mat crop; detectiondata::Mask mask; bool valid;}`.
 - `FeatureVector`: `{std::vector<float> data; bool valid;}`.
 - `Timings`: `{float preprocess, ort_run, postprocess, total;}` (milliseconds).
 - `PoolingMode`: `NONE`, `CLS`, `MEAN`, `MASK_MEAN`, `CLS_AND_MEAN`.
 - `ResizeMode`: `STRETCH`, `LETTERBOX`, `CENTER_CROP`.
 
-## Similarity Helpers (`similarity.hpp`)
+## Utility Classes
 
-- `l2Normalize(std::vector<float> &vec)`
-- `cosineSimilarity(std::span<const float> lhs, std::span<const float> rhs)`
-- `cosineDistance(std::span<const float> lhs, std::span<const float> rhs)`
-- `computeCosineDistanceMatrix(rows, cols, invalid_cost = 1.0F)`
-- `updateEmaEmbedding(track_emb, obs_emb, alpha = 0.9F)`
+- `FeatureUtils` (`utils.hpp`): `prepareCrop(...)`, `packNchwBatch(...)`, `cropDetection(...)`, `poolSequenceTokens(...)`.
+- `Similarity` (`similarity.hpp`): `l2Normalized(...)`, `cosineSimilarity(...)`, `cosineDistance(...)`, `computeCosineDistanceMatrix(...)`, `updateEmaEmbedding(...)`.

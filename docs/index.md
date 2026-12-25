@@ -1,6 +1,6 @@
 # FeatureExtractor-ONNX
 
-Multi-model feature extraction and Re-ID embedding library for **C++20** and **Python**, powered by **ONNX Runtime** with dynamic batching, TensorRT V2 optimization profiles, FP16 I/O support, and exact PyTorch ↔ Python ↔ C++ numerical parity.
+Multi-model feature extraction and Re-ID embedding library for **C++23** and **Python**, powered by **ONNX Runtime** with dynamic batching, TensorRT V2 optimization profiles, FP16 I/O support, `std::expected` error handling, and exact PyTorch ↔ Python ↔ C++ numerical parity.
 
 ## Supported Backends
 
@@ -15,4 +15,4 @@ Multi-model feature extraction and Re-ID embedding library for **C++20** and **P
 
 - **`DetectionCPP`**: provides `detectiondata::Detection` (and optional segmentation masks) via shared `libs/DetectionData`.
 - **`FeatureExtractor-ONNX`**: crops valid detections, batches them through ONNX Runtime, optionally pools patch tokens with segmentation masks (`mask_mean`), L2-normalizes embeddings, and computes cosine distance matrices for tracking association.
-- **`TrackingCPP` / `motcpp`**: consumes embeddings and `computeCosineDistanceMatrix(...)` inside Kalman + Hungarian/ByteTrack/BoT-SORT association loops.
+- **`MultiTrackingCPP`**: consumes embeddings and `Similarity::computeCosineDistanceMatrix(...)` inside Kalman + Hungarian/ByteTrack/BoT-SORT association loops.

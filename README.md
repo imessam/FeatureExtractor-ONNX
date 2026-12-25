@@ -1,11 +1,11 @@
 # FeatureExtractor-ONNX
 
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](https://en.cppreference.com/w/cpp/23)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://www.python.org/)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-TensorRT%20V2%20%7C%20CUDA%20%7C%20CPU-orange.svg)](https://onnxruntime.ai/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-lightgrey.svg)](LICENSE)
 
-Multi-model visual **feature extraction and Re-ID embedding** library in **C++20** and **Python**, powered by **ONNX Runtime** with dynamic batching, TensorRT V2 optimization profiles, FP16 engine caching, mask-guided ViT token pooling, and exact PyTorch ↔ Python ONNX ↔ C++ ONNX numerical parity.
+Multi-model visual **feature extraction and Re-ID embedding** library in **C++23** and **Python**, powered by **ONNX Runtime** with dynamic batching, TensorRT V2 optimization profiles, FP16 engine caching, mask-guided ViT token pooling, `std::expected` error handling (`FeatureError`), and exact PyTorch ↔ Python ONNX ↔ C++ ONNX numerical parity.
 
 ![FeatureExtractor-ONNX Demo](assets/feature_demo.jpg)
 
@@ -43,14 +43,12 @@ flowchart LR
 
 ## Quickstart
 
-### 1. Build C++20 Library, Examples, Benchmarks, and Tests
+### 1. Build C++23 Library, Examples, Benchmarks, and Tests
 
 ```bash
 cmake -S cpp -B cpp/build \
   -DCMAKE_BUILD_TYPE=Release \
   -DENABLE_TESTS=ON \
-  -DENABLE_EXAMPLES=ON \
-  -DENABLE_BENCHMARKS=ON \
   -DONNXRUNTIME_ROOT_DIR=/path/to/onnxruntime
 cmake --build cpp/build -j$(nproc)
 ctest --test-dir cpp/build --output-on-failure
@@ -72,7 +70,7 @@ uv run python tools/export_timm.py \
   --output models/onnx/mobilenetv3_small_100.onnx
 ```
 
-### 3. Integrate with `DetectionCPP` + `motcpp` / `TrackingCPP`
+### 3. Integrate with `DetectionCPP` + `MultiTrackingCPP`
 
 ```cpp
 #include "feature_extractor/extractor_factory.hpp"
@@ -80,14 +78,19 @@ uv run python tools/export_timm.py \
 
 auto extractor = feature_extractor::FeatureExtractorFactory::createFromYaml(
     "configs/config_dinov2.yaml");
+if (!extractor) {
+  return 1;
+}
 
-std::vector<feature_extractor::FeatureVector> det_embs;
-feature_extractor::Timings timings;
-extractor->extractFromDetections(frame, detections, det_embs, timings);
+auto result = (*extractor)->extractFromDetections(frame, detections);
+if (!result) {
+  return 1;
+}
 
 // Feed cosine distance matrix directly into Hungarian / ByteTrack / BoT-SORT association
-cv::Mat cost_matrix =
-    feature_extractor::computeCosineDistanceMatrix(track_embs, det_embs, 1.0F);
+auto cost_matrix =
+    feature_extractor::Similarity::computeCosineDistanceMatrix(
+        track_embs, result->features, 1.0F);
 ```
 
 ### 4. Run Demos, Equivalence Tests & Benchmarks

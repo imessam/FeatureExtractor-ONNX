@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <expected>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -13,12 +14,73 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
-namespace {
-
-class DemoDetail {
+class FeatureDemoApp {
 public:
+  struct DemoArgs {
+    std::string config_path;
+    std::string backend;
+    std::string model_path;
+    std::string device{"cpu"};
+    std::string image_path{"assets/drone_street.jpg"};
+    std::string output_path{"output/demo_feature_cpp.jpg"};
+  };
+
+  [[nodiscard]] static auto parseArgs(std::span<char *> argv)
+      -> std::expected<DemoArgs, std::string> {
+    DemoArgs args;
+    for (size_t idx = 1U; idx < argv.size(); ++idx) {
+      const std::string opt = argv[idx];
+      auto next_val = [&](const char *flag) -> std::expected<std::string, std::string> {
+        if (idx + 1U >= argv.size()) {
+          return std::unexpected(std::string("Missing value for ") + flag);
+        }
+        ++idx;
+        return std::string(argv[idx]);
+      };
+      if (opt == "--config") {
+        auto val = next_val("--config");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.config_path = std::move(*val);
+      } else if (opt == "--backend") {
+        auto val = next_val("--backend");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.backend = std::move(*val);
+      } else if (opt == "--model") {
+        auto val = next_val("--model");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.model_path = std::move(*val);
+      } else if (opt == "--device") {
+        auto val = next_val("--device");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.device = std::move(*val);
+      } else if (opt == "--image") {
+        auto val = next_val("--image");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.image_path = std::move(*val);
+      } else if (opt == "--output") {
+        auto val = next_val("--output");
+        if (!val) {
+          return std::unexpected(val.error());
+        }
+        args.output_path = std::move(*val);
+      }
+    }
+    return args;
+  }
+
   [[nodiscard]] static auto buildDemoDetections(int img_w, int img_h)
       -> std::pair<std::vector<detectiondata::Detection>,
                    std::vector<std::string>> {
@@ -132,158 +194,166 @@ private:
   static constexpr double COLOR_MAX = 255.0;
 };
 
-struct DemoArgs {
-  std::string config_path;
-  std::string backend;
-  std::string model_path;
-  std::string device{"cpu"};
-  std::string image_path{"assets/drone_street.jpg"};
-  std::string output_path{"output/demo_feature_cpp.jpg"};
-};
-
-auto parseArgs(std::span<char *> argv) -> DemoArgs {
-  DemoArgs args;
-  for (size_t idx = 1U; idx < argv.size(); ++idx) {
-    const std::string opt = argv[idx];
-    auto next_val = [&](const char *flag) -> std::string {
-      if (idx + 1U >= argv.size()) {
-        throw std::invalid_argument(std::string("Missing value for ") + flag);
-      }
-      ++idx;
-      return argv[idx];
-    };
-    if (opt == "--config") {
-      args.config_path = next_val("--config");
-    } else if (opt == "--backend") {
-      args.backend = next_val("--backend");
-    } else if (opt == "--model") {
-      args.model_path = next_val("--model");
-    } else if (opt == "--device") {
-      args.device = next_val("--device");
-    } else if (opt == "--image") {
-      args.image_path = next_val("--image");
-    } else if (opt == "--output") {
-      args.output_path = next_val("--output");
-    }
-  }
-  return args;
-}
-
-} // namespace
-
 auto main(int argc, char **argv) -> int {
-  try {
-    const DemoArgs args =
-        parseArgs(std::span<char *>(argv, static_cast<size_t>(argc)));
-
-    cv::Mat frame = cv::imread(args.image_path);
-    if (frame.empty()) {
-      throw std::runtime_error("Cannot open demo image: " + args.image_path);
-    }
-
-    feature_extractor::FeatureConfig config;
-    if (!args.config_path.empty()) {
-      ConfigLoader::loadFromYamlFile(config, args.config_path);
-      const std::string extracted =
-          ConfigLoader::extractBackendFromFileName(args.config_path);
-      if (!extracted.empty() &&
-          config.str_to_enum.find(extracted) != config.str_to_enum.end()) {
-        config.setBackend(extracted);
-      }
-    } else if (!args.backend.empty()) {
-      auto iter = config.str_to_enum.find(args.backend);
-      if (iter == config.str_to_enum.end()) {
-        throw std::invalid_argument("Unknown backend: " + args.backend);
-      }
-      ConfigLoader::load(config, iter->second);
-    } else {
-      ConfigLoader::load(config);
-    }
-    if (!args.backend.empty()) {
-      config.setBackend(args.backend);
-    }
-    if (!args.model_path.empty()) {
-      config.params["model_path"] = args.model_path;
-    }
-    config.params["device"] = args.device;
-
-    auto extractor = feature_extractor::FeatureExtractorFactory::create(config);
-    const auto [detections, labels] =
-        DemoDetail::buildDemoDetections(frame.cols, frame.rows);
-
-    std::vector<feature_extractor::FeatureVector> features;
-    feature_extractor::Timings timings;
-    extractor->extractFromDetections(frame, detections, features, timings);
-
-    const int count = static_cast<int>(features.size());
-    cv::Mat sim_mat(count, count, CV_32F, cv::Scalar(0.0F));
-    std::cout << std::fixed << std::setprecision(DemoDetail::printPrecision());
-    std::cout << "C++ Demo | Backend: " << extractor->backendName()
-              << " | Provider: " << extractor->activeProvider()
-              << " | Crops: " << count << " | Total: " << timings.total
-              << " ms\nCosine similarity matrix:\n";
-    for (int row = 0; row < count; ++row) {
-      std::cout << "  " << labels[static_cast<size_t>(row)] << ": ";
-      for (int col = 0; col < count; ++col) {
-        const float sim = feature_extractor::cosineSimilarity(
-            features[static_cast<size_t>(row)].data,
-            features[static_cast<size_t>(col)].data);
-        sim_mat.at<float>(row, col) = sim;
-        std::cout << std::setw(6) << sim << " ";
-      }
-      std::cout << "\n";
-    }
-
-    cv::Mat annotated = frame.clone();
-    const std::array<cv::Scalar, 5> palette{{
-        cv::Scalar(80, 220, 100),
-        cv::Scalar(240, 170, 60),
-        cv::Scalar(220, 90, 220),
-        cv::Scalar(60, 140, 250),
-        cv::Scalar(0, 255, 255),
-    }};
-    for (size_t idx = 0U; idx < detections.size(); ++idx) {
-      const auto &box = detections[idx].box;
-      const cv::Scalar color = palette.at(idx % palette.size());
-      cv::rectangle(annotated,
-                    cv::Rect(box.x_left, box.y_top, box.width, box.height),
-                    color, DemoDetail::lineThickness());
-      const int text_y = (idx == 4U) ? box.y_top + box.height + 18
-                                     : std::max(18, box.y_top - 6);
-      cv::putText(annotated, labels[idx], cv::Point(box.x_left, text_y),
-                  cv::FONT_HERSHEY_SIMPLEX, DemoDetail::fontScaleLabel(), color,
-                  2);
-    }
-
-    const std::string title =
-        "Cosine Similarity (" + extractor->backendName() + ")";
-    cv::Mat heatmap =
-        DemoDetail::renderHeatmapPanel(sim_mat, labels, title, annotated.rows);
-    if (annotated.rows != heatmap.rows) {
-      cv::resize(
-          annotated, annotated,
-          cv::Size(static_cast<int>(
-                       static_cast<double>(annotated.cols) *
-                       static_cast<double>(heatmap.rows) /
-                       static_cast<double>(annotated.rows)),
-                   heatmap.rows));
-    }
-
-    cv::Mat combined;
-    cv::hconcat(annotated, heatmap, combined);
-    const std::filesystem::path out_path(args.output_path);
-    if (out_path.has_parent_path()) {
-      std::filesystem::create_directories(out_path.parent_path());
-    }
-    if (!cv::imwrite(args.output_path, combined)) {
-      throw std::runtime_error("Failed to save demo image: " +
-                               args.output_path);
-    }
-    std::cout << "Saved C++ demo visualization to: " << args.output_path
-              << "\n";
-    return 0;
-  } catch (const std::exception &exc) {
-    std::cerr << "Error: " << exc.what() << "\n";
+  const auto args_res =
+      FeatureDemoApp::parseArgs(std::span<char *>(argv, static_cast<size_t>(argc)));
+  if (!args_res) {
+    std::cerr << "Error: " << args_res.error() << "\n";
     return 1;
   }
+  const auto &args = *args_res;
+
+  cv::Mat frame = cv::imread(args.image_path);
+  if (frame.empty()) {
+    std::cerr << "Error: Cannot open demo image: " << args.image_path << "\n";
+    return 1;
+  }
+
+  feature_extractor::FeatureConfig config;
+  if (!args.config_path.empty()) {
+    auto loaded =
+        ConfigLoader::loadFromYamlFile<feature_extractor::FeatureConfig>(
+            args.config_path);
+    if (!loaded) {
+      std::cerr << "Error: " << ConfigLoader::errorToString(loaded.error())
+                << "\n";
+      return 1;
+    }
+    config = std::move(*loaded);
+    const auto extracted =
+        ConfigLoader::extractBackendFromFileName(args.config_path);
+    if (extracted && !extracted->empty() &&
+        config.str_to_enum.contains(*extracted)) {
+      (void)config.setBackend(*extracted);
+    }
+  } else if (!args.backend.empty()) {
+    auto iter = config.str_to_enum.find(args.backend);
+    if (iter == config.str_to_enum.end()) {
+      std::cerr << "Error: Unknown backend: " << args.backend << "\n";
+      return 1;
+    }
+    auto loaded =
+        ConfigLoader::load<feature_extractor::FeatureConfig>(iter->second);
+    if (!loaded) {
+      std::cerr << "Error: " << ConfigLoader::errorToString(loaded.error())
+                << "\n";
+      return 1;
+    }
+    config = std::move(*loaded);
+  } else {
+    auto loaded = ConfigLoader::load<feature_extractor::FeatureConfig>();
+    if (!loaded) {
+      std::cerr << "Error: " << ConfigLoader::errorToString(loaded.error())
+                << "\n";
+      return 1;
+    }
+    config = std::move(*loaded);
+  }
+
+  if (!args.backend.empty()) {
+    if (const auto res = config.setBackend(args.backend); !res) {
+      std::cerr << "Error: Unknown backend: " << args.backend << "\n";
+      return 1;
+    }
+  }
+  if (!args.model_path.empty()) {
+    config.params["model_path"] = args.model_path;
+  }
+  config.params["device"] = args.device;
+
+  auto extractor_res = feature_extractor::FeatureExtractorFactory::create(config);
+  if (!extractor_res) {
+    std::cerr << "Error: "
+              << feature_extractor::FeatureTypeUtils::errorToString(
+                     extractor_res.error())
+              << "\n";
+    return 1;
+  }
+  auto &extractor = *extractor_res;
+
+  const auto [detections, labels] =
+      FeatureDemoApp::buildDemoDetections(frame.cols, frame.rows);
+  const auto extracted = extractor->extractFromDetections(frame, detections);
+  if (!extracted) {
+    std::cerr << "Error: "
+              << feature_extractor::FeatureTypeUtils::errorToString(
+                     extracted.error())
+              << "\n";
+    return 1;
+  }
+  const auto &features = extracted->features;
+  const auto &timings = extracted->timings;
+
+  const int count = static_cast<int>(features.size());
+  cv::Mat sim_mat(count, count, CV_32F, cv::Scalar(0.0F));
+  std::cout << std::fixed << std::setprecision(FeatureDemoApp::printPrecision());
+  std::cout << "C++ Demo | Backend: " << extractor->backendName()
+            << " | Provider: " << extractor->activeProvider()
+            << " | Crops: " << count << " | Total: " << timings.total
+            << " ms\nCosine similarity matrix:\n";
+  for (int row = 0; row < count; ++row) {
+    std::cout << "  " << labels[static_cast<size_t>(row)] << ": ";
+    for (int col = 0; col < count; ++col) {
+      const auto sim = feature_extractor::Similarity::cosineSimilarity(
+          features[static_cast<size_t>(row)].data,
+          features[static_cast<size_t>(col)].data);
+      if (!sim) {
+        std::cerr << "Error: "
+                  << feature_extractor::FeatureTypeUtils::errorToString(
+                         sim.error())
+                  << "\n";
+        return 1;
+      }
+      sim_mat.at<float>(row, col) = *sim;
+      std::cout << std::setw(6) << *sim << " ";
+    }
+    std::cout << "\n";
+  }
+
+  cv::Mat annotated = frame.clone();
+  const std::array<cv::Scalar, 5> palette{{
+      cv::Scalar(80, 220, 100),
+      cv::Scalar(240, 170, 60),
+      cv::Scalar(220, 90, 220),
+      cv::Scalar(60, 140, 250),
+      cv::Scalar(0, 255, 255),
+  }};
+  for (size_t idx = 0U; idx < detections.size(); ++idx) {
+    const auto &box = detections[idx].box;
+    const cv::Scalar color = palette.at(idx % palette.size());
+    cv::rectangle(annotated,
+                  cv::Rect(box.x_left, box.y_top, box.width, box.height), color,
+                  FeatureDemoApp::lineThickness());
+    const int text_y = (idx == 4U) ? box.y_top + box.height + 18
+                                   : std::max(18, box.y_top - 6);
+    cv::putText(annotated, labels[idx], cv::Point(box.x_left, text_y),
+                cv::FONT_HERSHEY_SIMPLEX, FeatureDemoApp::fontScaleLabel(),
+                color, 2);
+  }
+
+  const std::string title =
+      "Cosine Similarity (" + extractor->backendName() + ")";
+  cv::Mat heatmap = FeatureDemoApp::renderHeatmapPanel(sim_mat, labels, title,
+                                                       annotated.rows);
+  if (annotated.rows != heatmap.rows) {
+    cv::resize(annotated, annotated,
+               cv::Size(static_cast<int>(static_cast<double>(annotated.cols) *
+                                         static_cast<double>(heatmap.rows) /
+                                         static_cast<double>(annotated.rows)),
+                        heatmap.rows));
+  }
+
+  cv::Mat combined;
+  cv::hconcat(annotated, heatmap, combined);
+  const std::filesystem::path out_path(args.output_path);
+  if (out_path.has_parent_path()) {
+    std::filesystem::create_directories(out_path.parent_path());
+  }
+  if (!cv::imwrite(args.output_path, combined)) {
+    std::cerr << "Error: Failed to save demo image: " << args.output_path
+              << "\n";
+    return 1;
+  }
+  std::cout << "Saved C++ demo visualization to: " << args.output_path << "\n";
+  return 0;
 }

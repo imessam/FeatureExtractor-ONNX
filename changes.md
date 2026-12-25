@@ -5,8 +5,10 @@ All notable changes to **FeatureExtractor-ONNX** are documented here.
 ## [0.1.0] - 2026-12-23
 
 ### Changed
+- Upgraded C++ library and tests to **C++23** (`cxx_std_23`), restored `cpp/cmake/common.cmake` (`include_guard(GLOBAL)` + `find_package(OpenCV REQUIRED)` with zero global options/standards), and adopted `std::expected<T, FeatureError>` (`FeatureTypeUtils`, `FeatureUtils`, `Similarity`, `PrivateTag` `create()` factories), zero throws, zero mutable out-parameters, and zero anonymous namespaces across C++ code.
+- Bumped `libs/DetectionData`, `libs/Config`, and `libs/OnnxRuntime` submodules to their C++23 refactored commits and cleaned `.clang-tidy` `HeaderFilterRegex`.
 - Migrated `libs/DetectionData`, `libs/Config`, `Logger` adapter, and `OnnxRuntimeSession` onto the standalone `OnnxRuntime`, `Config`, `DetectionData`, and `Logger` git submodules.
-- Refactored CMake to follow `Template_cpp_python` (zero global CMake options — only `ENABLE_TESTS` — per-target `cxx_std_20`, root `.clang-tidy`).
+- Refactored CMake to follow `Template_cpp_python` (zero global CMake options — only `ENABLE_TESTS` — per-target `cxx_std_23`, root `.clang-tidy`).
 - Added GitHub Actions CI workflow (`.github/workflows/ci.yml`) with recursive submodule checkout, C++ build/`ctest`/`clang-tidy`, Python `pytest`, and `mkdocs build --strict`.
 
 ### Added

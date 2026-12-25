@@ -20,7 +20,7 @@ add_executable(fe_tests
   test_extractors.cpp
 )
 
-target_compile_features(fe_tests PUBLIC cxx_std_20)
+target_compile_features(fe_tests PUBLIC cxx_std_23)
 target_link_libraries(fe_tests PRIVATE feature_extractor GTest::gtest_main)
 
 include(GoogleTest)
