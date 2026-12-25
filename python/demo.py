@@ -8,12 +8,13 @@ from typing import List, Tuple
 import cv2
 import numpy as np
 
-_CV_CORE_PY_DIR = Path(__file__).resolve().parent.parent / "libs" / "ComputerVision-core" / "python"
-if _CV_CORE_PY_DIR.is_dir() and str(_CV_CORE_PY_DIR) not in sys.path:
-    sys.path.insert(0, str(_CV_CORE_PY_DIR))
+for _sub in ("OnnxRuntime", "Config", "DetectionData"):
+    _p = Path(__file__).resolve().parent.parent / "libs" / _sub / "python"
+    if _p.is_dir() and str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
-from cv_core.config import ConfigLoader  # noqa: E402
-from cv_core.detection_data import BoundingBox, Detection  # noqa: E402
+from config import ConfigLoader  # noqa: E402
+from detection_data import BoundingBox, Detection  # noqa: E402
 
 from modules import FeatureConfig, FeatureExtractorFactory, cosine_similarity  # noqa: E402
 

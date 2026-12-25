@@ -1,11 +1,12 @@
 import os
 import sys
 
-_CV_CORE_PY_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "libs", "ComputerVision-core", "python")
-)
-if os.path.isdir(_CV_CORE_PY_DIR) and _CV_CORE_PY_DIR not in sys.path:
-    sys.path.insert(0, _CV_CORE_PY_DIR)
+for _sub in ("OnnxRuntime", "Config", "DetectionData"):
+    _py_dir = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "libs", _sub, "python")
+    )
+    if os.path.isdir(_py_dir) and _py_dir not in sys.path:
+        sys.path.insert(0, _py_dir)
 
 from .config import FeatureConfig  # noqa: E402
 from .extractors import (  # noqa: E402

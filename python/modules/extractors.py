@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from cv_core.config import ConfigLoader
+from config import ConfigLoader
 
 from .config import FeatureConfig
 from .onnx_runtime import OnnxRuntimeSession

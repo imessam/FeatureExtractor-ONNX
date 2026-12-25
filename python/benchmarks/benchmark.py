@@ -9,7 +9,7 @@ from typing import Dict, List
 
 import cv2
 import numpy as np
-from cv_core.config import ConfigLoader
+from config import ConfigLoader
 
 from modules import FeatureConfig, FeatureExtractorFactory
 

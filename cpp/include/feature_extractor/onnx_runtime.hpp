@@ -1,9 +1,9 @@
 #pragma once
 
-#include "cv_core/onnx_runtime.hpp"
+#include "onnx_runtime/onnx_runtime.hpp"
 
 namespace feature_extractor {
 
-using cv_core::OnnxRuntimeSession;
+using onnx_rt::OnnxRuntimeSession;
 
 } // namespace feature_extractor

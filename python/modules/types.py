@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import List
 
-from cv_core.onnx_runtime import Provider, TrtProfileConfig, provider_from_string
+from onnx_runtime_wrapper import Provider, TrtProfileConfig, provider_from_string
 
 
 class ResizeMode(str, Enum):

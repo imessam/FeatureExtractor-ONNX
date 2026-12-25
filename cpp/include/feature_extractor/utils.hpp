@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cv_core/onnx_types.hpp"
+#include "onnx_runtime/onnx_types.hpp"
 #include "detection.h"
 #include "feature_extractor/types.hpp"
 #include <array>
@@ -9,8 +9,8 @@
 
 namespace feature_extractor {
 
-using cv_core::shape_to_string;
-using cv_core::tensor_type_to_string;
+using onnx_rt::shape_to_string;
+using onnx_rt::tensor_type_to_string;
 
 void prepareCrop(const cv::Mat &image, cv::Mat &resized_rgb, int target_w,
                  int target_h, ResizeMode mode);

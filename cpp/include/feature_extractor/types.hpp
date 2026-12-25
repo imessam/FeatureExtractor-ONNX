@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cv_core/onnx_types.hpp"
+#include "onnx_runtime/onnx_types.hpp"
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -8,10 +8,10 @@
 
 namespace feature_extractor {
 
-using cv_core::Provider;
-using cv_core::TrtProfileConfig;
-using cv_core::providerFromString;
-using cv_core::providerToString;
+using onnx_rt::Provider;
+using onnx_rt::TrtProfileConfig;
+using onnx_rt::providerFromString;
+using onnx_rt::providerToString;
 
 /**
  * @brief Image resize / crop preprocessing mode.
